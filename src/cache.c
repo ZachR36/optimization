@@ -41,21 +41,33 @@ int cache_find_line(const Cache *cache, int line_number) {
 }
 
 int choose_fifo(const Cache *cache) {
-    /* TODO */
-    (void)cache;
-    return -1;
+    int minIndex = 0;
+    int minInsertedAt = cache->lines[0].inserted_at;
+    for(int i = 1; i < cache->capacity; i++){
+        int currentInsertedAt = cache->lines[i].inserted_at;
+        if(currentInsertedAt < minInsertedAt){
+            minInsertedAt = currentInsertedAt;
+            minIndex = i;
+        }
+    }
+    return minIndex;
 }
 
 int choose_lru(const Cache *cache) {
-    /* TODO */
-    (void)cache;
-    return -1;
+    int minIndex = 0;
+    int mostRecentlyUsed = cache->lines[0].last_used_at;
+    for(int i = 1; i < cache->capacity; i++){
+        int currentUsedAt = cache->lines[i].inserted_at;
+        if(currentUsedAt < mostRecentlyUsed){
+            mostRecentlyUsed = currentUsedAt;
+            minIndex = i;
+        }
+    }
+    return minIndex;
 }
 
 int choose_random(Cache *cache) {
-    /* TODO */
-    (void)cache;
-    return -1;
+    return supplied_random_slot(cache);
 }
 
 void cache_access(Cache *cache, int byte_address, int is_write) {
@@ -141,6 +153,12 @@ void cache_access(Cache *cache, int byte_address, int is_write) {
 }
 
 void cache_flush(Cache *cache) {
-    /* TODO */
-    (void)cache;
+    for(int i = 0; i < cache->capacity; i++){
+        CacheLine *line = &cache->lines[i];
+        if(line->dirty){
+            line->dirty = 0;
+            cache->write_backs++;
+            cache->lower_level_writes++;
+        }
+    }
 }
