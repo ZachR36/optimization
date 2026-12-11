@@ -42,8 +42,15 @@ void add_values_simd(short values[TILE_LANES],
 }
 
 long process_grid_optimized(Tile grid[][GRID_COLS], int rows) {
-    /* TODO */
-    (void)grid;
-    (void)rows;
-    return 0;
+    long total = 0;
+    for(int row = 0; row < rows; row++){
+        for(int col = 0; col < GRID_COLS; col++){
+            Tile *tile = &grid[row][col];
+            add_values_simd(tile->values,tile->deltas);
+            int sum = sum_values_unrolled(tile->values);
+            total += tile->checksum = sum;
+            tile->dirty = 1;
+        }
+    }
+    return total;
 }

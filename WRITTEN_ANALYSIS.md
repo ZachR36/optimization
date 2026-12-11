@@ -99,11 +99,24 @@ make benchmark
 ```
 
 ```text
-PASTE RESULT HERE
+Naive median:     0.043806 seconds
+Optimized median: 0.004683 seconds
+Improvement:      89.3%
+PASS: performance target reached
 ```
 
 Explain which parts of the speedup come from better memory locality and which parts come from reducing instruction overhead or processing multiple values per instruction.
 
+The optimized implementation reduced the median runtime from 0.043806 seconds to 0.004683 seconds, an improvement of 89.3%.
+
+Part of this speedup comes from better memory locality. By traversing the grid in row-major order, the optimized implementation takes advantage of spatial locality by accessing consecutive Tiles in memory. It also takes advantage of temporal locality by completing all operations on each Tile before moving on to the next one, while the relevant cache lines are still likely to be in the cache. These optimizations reduce the number of expensive cache misses.
+
+The other part of the speedup comes from reducing instruction overhead. Loop unrolling reduces the number of counter increments, condition checks, and jumps needed to calculate each checksum. SIMD allows the program to perform eight additions with a single addition instruction instead of performing eight separate scalar additions. Together, these optimizations allow the program to perform the same computation with fewer instructions and more efficient memory accesses.
+
 ## 11. Inlining tradeoff
 
 Would inlining a tiny helper always improve the program? Explain the possible benefit and the possible instruction-cache/code-size cost discussed in lecture.
+
+Inlining a tiny helper function would not necessarily always improve performance. The benefit of inlining is that it eliminates function-call overhead by allowing the compiler to place the function's instructions directly at the location where it is called. This can eliminate the need for call and return instructions and potentially allow the compiler to perform additional optimizations.
+
+However, if a function is called from multiple locations, inlining it can result in multiple copies of the same instructions, increasing the overall code size. This can cause more instruction-cache misses if the program's instructions no longer fit as well in the instruction cache. Therefore, inlining involves a tradeoff between reducing function-call overhead and maintaining good instruction-cache performance.
