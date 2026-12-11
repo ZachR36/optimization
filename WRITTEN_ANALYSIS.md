@@ -6,6 +6,12 @@ Name:
 
 Explain why `Tile` contains padding. Identify each padding region and explain why it exists.
 
+A: There are two alignment rules for storing structs in memory: A - Fields must begin at offsets that satisfy their alignment requirements. Since Tile contains fields of different types, padding is necessary to ensure proper alignment. B - The total size of a struct must be a multiple of its largest alignment requirement. In Tile, the largest alignment requirement is 4 bytes because of the int field, so tail padding is needed.
+- There is 1 byte of padding at offset 1. Type is a char, so it only uses byte 1. Values, the next field is an array of shorts, which have a size of 2 and must start at an offset that's a multiple of 2. So the values array must start at byte 2, not byte 1.
+- There are 2 bytes of padding at offset 50-51. Checksum is an integer, which has a size of 4 bytes, so it must start at an offset that is a multiple of 4.
+- There are 3 bytes of tail padding at offset 57-59. Since its largest alignment requirement is an int, which has size 4, the total size must be a multiple of 4. Without the tail padding, the total size of the tile would be 57 bytes, so the tail padding is needed so that its size is 60 bytes, a multiple of 4.
+
+
 ## 2. Policy report
 
 Run:
@@ -17,24 +23,44 @@ make policy-report
 Paste the twelve result rows below.
 
 ```text
-PASTE RESULTS HERE
+replacement,write policy,store-miss policy,hits,misses,evictions,write backs,lower writes,total cost
+FIFO,write-through,write-allocate,21348,540,532,0,8064,452088
+FIFO,write-through,no-write-allocate,21240,648,532,0,8064,457488
+FIFO,write-back,write-allocate,21348,540,532,540,540,75888
+FIFO,write-back,no-write-allocate,21240,648,532,540,648,86688
+LRU,write-through,write-allocate,21348,540,532,0,8064,452088
+LRU,write-through,no-write-allocate,21240,648,532,0,8064,457488
+LRU,write-back,write-allocate,21348,540,532,540,540,75888
+LRU,write-back,no-write-allocate,21240,648,532,540,648,86688
+Random,write-through,write-allocate,21284,604,596,0,8064,455288
+Random,write-through,no-write-allocate,21132,756,588,0,8064,462888
+Random,write-back,write-allocate,21284,604,596,593,593,81738
+Random,write-back,no-write-allocate,21132,756,588,587,747,97038
 ```
 
 ## 3. Replacement policy
 
 Which replacement policy did you choose in `choose_cache_configuration`? Use your measured hits, misses, and evictions to explain why it was appropriate for this workload. If two policies tied, explain why the access pattern made their decisions equivalent.
 
+I chose to use LRU replacement. In all cases, it had more hits, fewer misses, and fewer evictions than the random policy. 
+With write-back and write-allocate, LRU and FIFO both achieved 21,348 hits, 540 misses, and 532 evictions, compared with random replacement's 21,284 hits, 604 misses, and 596 evictions.
+The LRU and FIFO policies had equal amounts of hits, misses, and evictions in all cases. The reason is because my implementation of process_grid_optimized_simulated traversed the Tile array sequentially and immediately reused each Tile, rather than going back to an already accessed Tile later on. Because of this approach, older cache lines are generally not needed again, so eviction of old cache lines doesn't affect performance; but random replacement could accidentally evict a cache line that the program is in middle of using, resulting in extra misses.
+
 ## 4. Write policy
 
-Did write-through or write-back perform better? Explain the result using dirty bits, repeated writes, write backs, and lower-level writes.
+Write-back performed much better than write-through. With write-through, every write to a cache line results in an immediate lower-level write. With write-back, a write to a cached line sets its dirty bit to 1, indicating that the line has been modified but has not yet been written back to memory. Subsequent writes to that line can occur without additional lower-level writes. When the dirty line is eventually evicted or flushed, all of its modifications are written back together.
+My optimized implementation performs many consecutive writes to the same cache line before it is evicted, making write-back particularly effective. With LRU and write-allocate, write-through resulted in 8,064 lower-level writes, whereas write-back resulted in only 540 write-backs and 540 lower-level writes. This significantly reduced the total cost from 452,088 to 75,888.
 
 ## 5. Store-miss policy
 
-Did write-allocate or no-write-allocate perform better? Explain whether a line written on a miss was reused soon afterward.
+Write-allocate performed better than no-write-allocate. Since my optimized implementation processes each Tile completely before moving on to the next one and traverses the Tiles sequentially in memory, a cache line accessed on a write miss is likely to be accessed again soon afterward. Bringing that line into the cache allows subsequent accesses to the same line to be hits. When combined with write-back, it also allows multiple writes to the same line to occur without immediately performing lower-level writes.
+With LRU and write-back, write-allocate resulted in 540 misses and 540 lower-level writes, compared to 648 misses and 648 lower-level writes with no-write-allocate. This reduced the total cost from 86,688 to 75,888.
 
 ## 6. Program organization
 
-Compare the supplied naive simulated workload with your optimized simulated workload. Explain how your order of accesses changed temporal and spatial locality.
+The naive workload separates value updates, checksum calculations, and dirty flag writes into three separate passes through the grid. By the time the program returns to a tile in a later pass, its cache lines may have already been evicted. The optimized workload improves temporal locality by completing all operations on a tile before moving to the next tile, while its cache lines are still likely to be resident.
+Additionally, the optimized version accumulates the checksum while updating the values, eliminating twelve unnecessary memory reads per tile. This reduces the number of simulated memory accesses from 50 to 38 per tile. 
+It also takes advantage of spatial locality by traversing the Tiles in the order in which they're stored in memory instead of jumping around between rows. This is advantageous because the Tiles occupy only 60 bytes of memory, so some CacheLines will contain data of a current Tile as well as the next one, so it makes sense to use the next Tile while it's still in Cache. 
 
 ## 7. 2D traversal
 
