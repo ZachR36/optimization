@@ -48,15 +48,21 @@ The LRU and FIFO policies had equal amounts of hits, misses, and evictions in al
 
 ## 4. Write policy
 
+Did write-through or write-back perform better? Explain the result using dirty bits, repeated writes, write backs, and lower-level writes.
+
 Write-back performed much better than write-through. With write-through, every write to a cache line results in an immediate lower-level write. With write-back, a write to a cached line sets its dirty bit to 1, indicating that the line has been modified but has not yet been written back to memory. Subsequent writes to that line can occur without additional lower-level writes. When the dirty line is eventually evicted or flushed, all of its modifications are written back together.
 My optimized implementation performs many consecutive writes to the same cache line before it is evicted, making write-back particularly effective. With LRU and write-allocate, write-through resulted in 8,064 lower-level writes, whereas write-back resulted in only 540 write-backs and 540 lower-level writes. This significantly reduced the total cost from 452,088 to 75,888.
 
 ## 5. Store-miss policy
 
+Did write-allocate or no-write-allocate perform better? Explain whether a line written on a miss was reused soon afterward.
+
 Write-allocate performed better than no-write-allocate. Since my optimized implementation processes each Tile completely before moving on to the next one and traverses the Tiles sequentially in memory, a cache line accessed on a write miss is likely to be accessed again soon afterward. Bringing that line into the cache allows subsequent accesses to the same line to be hits. When combined with write-back, it also allows multiple writes to the same line to occur without immediately performing lower-level writes.
 With LRU and write-back, write-allocate resulted in 540 misses and 540 lower-level writes, compared to 648 misses and 648 lower-level writes with no-write-allocate. This reduced the total cost from 86,688 to 75,888.
 
 ## 6. Program organization
+
+Compare the supplied naive simulated workload with your optimized simulated workload. Explain how your order of accesses changed temporal and spatial locality.
 
 The naive workload separates value updates, checksum calculations, and dirty flag writes into three separate passes through the grid. By the time the program returns to a tile in a later pass, its cache lines may have already been evicted. The optimized workload improves temporal locality by completing all operations on a tile before moving to the next tile, while its cache lines are still likely to be resident.
 Additionally, the optimized version accumulates the checksum while updating the values, eliminating twelve unnecessary memory reads per tile. This reduces the number of simulated memory accesses from 50 to 38 per tile. 
