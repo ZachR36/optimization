@@ -80,9 +80,15 @@ By traversing the grid with rows as the outer loop and columns as the inner loop
 
 What loop-control work is performed once per four values in your unrolled checksum but once per value in a normal scalar loop?
 
+In a normal scalar loop, the loop counter must be incremented, the loop condition must be checked, and a jump instruction must determine whether to continue or exit the loop for every value processed. By unrolling the loop to process four values per iteration, this loop-control work only needs to be performed once per four values instead of once per value. Since there are twelve values, the unrolled loop requires only three iterations instead of twelve. This reduces the number of loop-control instructions while performing the same number of additions, reducing instruction overhead.
+
 ## 9. SIMD
 
 How many `short` lanes are processed by your 128-bit SSE2 operation? Why do the final four lanes need separate scalar handling?
+
+A `short` occupies 16 bits, so a single 128-bit SSE2 operation can process 128 / 16 = 8 lanes simultaneously. My implementation loads the first eight values and their corresponding deltas into two SIMD variables, adds them using `_mm_add_epi16`, and stores the results back into the values array. This performs eight additions with a single SIMD addition instruction.
+
+Since each Tile contains twelve lanes, the remaining four lanes must be handled separately using scalar addition. Performing another 128-bit SIMD operation would access eight additional lanes when only four remain, resulting in out-of-bounds memory accesses.
 
 ## 10. Final benchmark
 
