@@ -72,6 +72,10 @@ It also takes advantage of spatial locality by traversing the Tiles in the order
 
 Explain how the real C grid is laid out in memory. Compare the address jump made by moving to the next column with the address jump made by moving to the next row while keeping the same column.
 
+C stores 2D arrays in row-major order, meaning that all the Tiles in a row are stored consecutively in memory, followed immediately by the Tiles in the next row. Moving to the next column within the same row advances the memory address by 60 bytes, since each Tile occupies 60 bytes. Moving to the next row while keeping the same column advances the memory address by 64 × 60 = 3,840 bytes.
+
+By traversing the grid with rows as the outer loop and columns as the inner loop, my implementation takes advantage of spatial locality. Since each cache line contains 64 bytes and each Tile occupies 60 bytes, consecutive Tiles can share a cache line. Traversing the Tiles in memory order allows the program to reuse recently fetched cache lines rather than repeatedly jumping to distant memory addresses.
+
 ## 8. Loop unrolling
 
 What loop-control work is performed once per four values in your unrolled checksum but once per value in a normal scalar loop?

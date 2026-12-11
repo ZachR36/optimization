@@ -19,8 +19,14 @@ long process_grid_locality(Tile grid[][GRID_COLS], int rows) {
 
 int sum_values_unrolled(const short values[TILE_LANES]) {
     /* TODO */
-    (void)values;
-    return 0;
+    int sum = 0;
+    for (int i = 0; i < TILE_LANES; i += 4){
+        sum += (int) values[i];
+        sum += (int) values[i+1];
+        sum += (int) values[i+2];
+        sum += (int) values[i+3];
+    }
+    return sum;
 }
 
 void add_values_simd(short values[TILE_LANES],
